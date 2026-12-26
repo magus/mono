@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS dcsseeds_scrapePlayers_item_name_gin_idx;
