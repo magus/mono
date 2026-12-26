@@ -349,6 +349,32 @@ You can use the migration under `hasura/migrations` to jump start your database 
 hasura migrate apply --endpoint https://magic-graphql.iamnoah.com
 ```
 
+Always change the database with a migration, even for small fixes. Changes made by hand in the console or `psql` are missing when the database is rebuilt.
+
+### restore from a backup
+
+The nightly backup in the `magic.iamnoah.com` S3 bucket has `schema.sql`, `migrations.sql`, `data.sql` and `metadata.json`.
+
+> Backups from before 2026-12-26 have no `migrations.sql` and `schema.sql` does not include extensions, so `pg_trgm` and the search index are lost when restoring them
+
+- Start Hasura with an empty database, then copy the backup to the server and restore it. Any error stops the restore and leaves the database empty
+
+  ```sh
+  curl https://raw.githubusercontent.com/magus/mono/master/sites/magic.iamnoah.com/deploy/restore-database.sh > restore-database.sh
+  chmod +x ./restore-database.sh
+  ./restore-database.sh ./hasura-database-backup
+  ```
+
+- Import `metadata.json` in the console under `/console/settings/metadata-actions`
+
+- Apply migrations newer than the backup
+
+  ```sh
+  # should only list newer migrations as `Not Present`
+  hasura migrate status --endpoint https://magic-graphql.iamnoah.com
+  hasura migrate apply --endpoint https://magic-graphql.iamnoah.com
+  ```
+
 ### remote ssh tricks
 
 Analyze disk usage

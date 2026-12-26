@@ -19,13 +19,26 @@ fi
 mkdir -p $AWS_S3_BUCKET_DIR
 
 # schema
-curl \
+# exclude hasura's own schema instead of asking for only `public`
+# pg_dump leaves out extensions (e.g. pg_trgm) when a schema is asked for by name
+# which broke an index the last time this backup was restored
+curl --fail \
 -X POST \
 -H "Content-Type: application/json" \
--d '{"opts": ["--no-owner", "--no-acl", "--schema-only", "--schema", "public"], "clean_output": true}' \
+-d '{"opts": ["--no-owner", "--no-acl", "--schema-only", "--exclude-schema", "hdb_catalog"], "clean_output": true}' \
 -H "x-hasura-admin-secret: $HASURA_ADMIN_SECRET" \
 $HASURA_HOST/v1alpha1/pg_dump \
 > $AWS_S3_BUCKET_DIR/schema.sql
+
+# which migrations have been applied
+# without this `hasura migrate apply` tries to run every migration again after a restore
+curl --fail \
+-X POST \
+-H "Content-Type: application/json" \
+-d '{"opts": ["--no-owner", "--no-acl", "--table", "hdb_catalog.schema_migrations"], "clean_output": true}' \
+-H "x-hasura-admin-secret: $HASURA_ADMIN_SECRET" \
+$HASURA_HOST/v1alpha1/pg_dump \
+> $AWS_S3_BUCKET_DIR/migrations.sql
 
 # hasura metadata
 # e.g. roles, permissions, relationships, event triggers, etc.
