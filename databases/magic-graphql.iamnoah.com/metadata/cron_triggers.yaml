@@ -11,7 +11,7 @@
   comment: ""
 - name: dcsseeds_scrapePlayers_unrand_cache
   webhook: https://dcss.vercel.app/api/cache_unrand_query?window_size=5
-  schedule: '*/1 * * * *'
+  schedule: '*/5 * * * *'
   include_in_metadata: true
   payload: {}
   comment: ""
