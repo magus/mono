@@ -123,7 +123,10 @@ Now that we have included the required API routes, we should ensure all the conf
 
 The authentication mechanisms rely on a centralized database to store the login metadata and active authenticated sessions. For this we use a [Hasura](https://hasura.io/), a GraphQL engine in front of a solid PostgreSQL database backend. To setup that databse backend, follow the steps below.
 
-- Visit https://cloud.digitalocean.com/ and setup a new $5 droplet
+- Visit https://cloud.digitalocean.com/ and setup a new droplet
+
+  > Pick at least 2GB of memory. Docker, Hasura and Postgres barely fit in 1GB and the server goes down when anything else runs
+
 - Select **Dokku** as a one-click app install during setup (this will save yourself some time setting it up later on)
 - Setup an `A` DNS record for the **ip4v** address
 
@@ -133,6 +136,14 @@ The authentication mechanisms rely on a centralized database to store the login 
 
   ```sh
   ssh root@127.0.0.1
+  ```
+
+- Setup swap first, so running out of memory slows the server down instead of killing Hasura or Postgres
+
+  ```sh
+  curl https://raw.githubusercontent.com/magus/mono/master/sites/magic.iamnoah.com/deploy/setup-swap.sh > setup-swap.sh
+  chmod +x ./setup-swap.sh
+  ./setup-swap.sh
   ```
 
 - Once ssh'd into the droplet, run the commands below to setup Hasura and Postgres database
@@ -225,14 +236,30 @@ The authentication mechanisms rely on a centralized database to store the login 
   # copy restart.sh into droplet hasura home dir
   curl https://raw.githubusercontent.com/magus/mono/master/sites/magic.iamnoah.com/deploy/restart.sh > restart.sh
   chmod +x ./restart.sh
+  # copy prune-job-logs.sh into droplet hasura home dir
+  # hasura saves every cron run forever, this deletes runs older than 14 days
+  curl https://raw.githubusercontent.com/magus/mono/master/sites/magic.iamnoah.com/deploy/prune-job-logs.sh > prune-job-logs.sh
+  chmod +x ./prune-job-logs.sh
 
   # add crontab entry
   crontab -e
 
       # */5 * * * * /home/dokku/hasura/health-check.sh 5 "https://magic-graphql.iamnoah.com/v1/graphql" '{"code":"not-found","error":"resource does not exist","path":"$"}' >> /var/log/cronlog 2>&1
       42 */4 * * * /home/dokku/hasura/restart.sh >> /var/log/cronlog 2>&1
+      12 10 * * * /home/dokku/hasura/prune-job-logs.sh >> /var/log/cronlog 2>&1
 
   # confirm cron is working
+  tail -F /var/log/cronlog
+  ```
+
+- If the server stops responding it is usually out of memory. Avoid heavy commands like `docker system df` and restart Hasura detached, so it finishes even if the ssh connection drops
+
+  ```sh
+  ssh root@magic-auth
+  # check memory and load
+  free -m; cat /proc/loadavg
+  # restart hasura
+  setsid nohup /home/dokku/hasura/restart.sh >> /var/log/cronlog 2>&1 < /dev/null &
   tail -F /var/log/cronlog
   ```
 
